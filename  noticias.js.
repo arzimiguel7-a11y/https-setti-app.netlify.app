@@ -2,50 +2,55 @@
 (() => {
   "use strict";
 
-  function iniciarNoticias() {
+  const iniciarNoticias = () => {
     const grid = document.querySelector("#news-grid");
     const filters = document.querySelector("#news-filters");
 
-    if (!grid || grid.dataset.initialized === "true") return;
+    if (!grid) {
+      console.error("GOD-SETTI NEWS: elemento #news-grid não encontrado.");
+      return;
+    }
+
+    if (grid.dataset.initialized === "true") return;
     grid.dataset.initialized = "true";
 
     const feeds = [
-      { category: "GTA", query: "GTA 6 OR GTA Online" },
+      { category: "GTA", query: '"GTA 6" OR "GTA Online"' },
       { category: "PlayStation", query: "PlayStation Sony jogos" },
       { category: "Xbox", query: "Xbox Microsoft jogos" },
-      { category: "PC", query: "PC gaming jogos computador" }
+      { category: "PC", query: "PC gaming hardware tecnologia" }
     ];
 
     let news = [];
     let selected = "Todas";
     let loading = false;
 
-    function clean(value = "") {
+    const clean = (value = "") => {
       const doc = new DOMParser().parseFromString(
         value, "text/html"
       );
       return (doc.body.textContent || "").trim();
-    }
+    };
 
-    function safe(value = "") {
-      return String(value).replace(/[&<>"']/g, char => ({
+    const safe = value => String(value || "").replace(
+      /[&<>"']/g,
+      char => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#039;"
-      })[char]);
-    }
+      })[char]
+    );
 
-    function validLink(value) {
+    const validLink = value => {
       try {
         const url = new URL(value);
-        return ["https:", "http:"].includes(url.protocol)
-          ? url.href : "";
+        return url.protocol === "https:" ? url.href : "";
       } catch {
         return "";
       }
-    }
+    };
 
     function render() {
       const visible = selected === "Todas"
@@ -53,7 +58,8 @@
         : news.filter(item => item.category === selected);
 
       if (!visible.length) {
-        grid.innerHTML = "<p>Nenhuma notícia encontrada nesta categoria.</p>";
+        grid.innerHTML =
+          "<p>Nenhuma notícia encontrada nesta categoria.</p>";
         return;
       }
 
@@ -63,7 +69,9 @@
              target="_blank"
              rel="noopener noreferrer">
             <div class="news-content">
-              <span class="news-category">${safe(item.category)}</span>
+              <span class="news-category">
+                ${safe(item.category)}
+              </span>
               <small>${safe(item.date)}</small>
               <h3>${safe(item.title)}</h3>
               <p>${safe(item.description)}</p>
@@ -74,9 +82,11 @@
       `).join("");
     }
 
-    async function fetchWithTimeout(url) {
+    async function fetchText(url) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
+      const timeout = setTimeout(
+        () => controller.abort(), 10000
+      );
 
       try {
         const response = await fetch(url, {
@@ -85,7 +95,7 @@
         });
 
         if (!response.ok) {
-          throw new Error("Erro HTTP " + response.status);
+          throw new Error("HTTP " + response.status);
         }
 
         return await response.text();
@@ -103,34 +113,33 @@
         throw new Error("RSS inválido");
       }
 
-      return Array.from(doc.querySelectorAll("item"))
+      return [...doc.querySelectorAll("item")]
         .map(item => {
           const title = clean(
-            item.querySelector("title")?.textContent || ""
+            item.querySelector("title")?.textContent
           );
 
           const description = clean(
-            item.querySelector("description")?.textContent || ""
+            item.querySelector("description")?.textContent
           );
 
           const link = validLink(
-            item.querySelector("link")?.textContent || ""
+            item.querySelector("link")?.textContent?.trim()
           );
 
-          const rawDate =
-            item.querySelector("pubDate")?.textContent || "";
-
-          const timestamp = Date.parse(rawDate);
+          const timestamp = Date.parse(
+            item.querySelector("pubDate")?.textContent || ""
+          );
 
           return {
             category,
             title,
             description: description.slice(0, 180),
             link,
+            timestamp: Number.isFinite(timestamp) ? timestamp : 0,
             date: Number.isFinite(timestamp)
               ? new Date(timestamp).toLocaleDateString("pt-BR")
-              : "Data não informada",
-            timestamp: Number.isFinite(timestamp) ? timestamp : 0
+              : "Data não informada"
           };
         })
         .filter(item => item.title && item.link);
@@ -142,17 +151,20 @@
         encodeURIComponent(feed.query) +
         "&hl=pt-BR&gl=BR&ceid=BR:pt-419";
 
-      // Primeira tentativa: RSS2JSON
+      // TENTATIVA 1: RSS2JSON
       try {
         const api =
           "https://api.rss2json.com/v1/api.json?rss_url=" +
           encodeURIComponent(rss);
 
-        const response = await fetchWithTimeout(api);
+        const response = await fetchText(api);
         const data = JSON.parse(response);
 
-        if (data.status === "ok" && Array.isArray(data.items)) {
-          return data.items.map(item => {
+        if (data.status === "ok" &&
+            Array.isArray(data.items) &&
+            data.items.length) {
+
+          const items = data.items.map(item => {
             const timestamp = Date.parse(item.pubDate || "");
 
             return {
@@ -160,27 +172,29 @@
               title: clean(item.title),
               description: clean(item.description).slice(0, 180),
               link: validLink(item.link),
+              timestamp: Number.isFinite(timestamp) ? timestamp : 0,
               date: Number.isFinite(timestamp)
                 ? new Date(timestamp).toLocaleDateString("pt-BR")
-                : "Data não informada",
-              timestamp: Number.isFinite(timestamp) ? timestamp : 0
+                : "Data não informada"
             };
           }).filter(item => item.title && item.link);
+
+          if (items.length) return items;
         }
       } catch (error) {
-        console.warn("RSS2JSON indisponível:", feed.category);
+        console.warn("RSS2JSON falhou:", feed.category);
       }
 
-      // Segunda tentativa: buscar o RSS diretamente por proxy
+      // TENTATIVA 2: ALLORIGINS
       try {
         const proxy =
           "https://api.allorigins.win/raw?url=" +
           encodeURIComponent(rss);
 
-        const xml = await fetchWithTimeout(proxy);
+        const xml = await fetchText(proxy);
         return parseRSS(xml, feed.category);
       } catch (error) {
-        console.warn("Falha no RSS:", feed.category, error);
+        console.warn("AllOrigins falhou:", feed.category, error);
         return [];
       }
     }
@@ -192,51 +206,54 @@
       grid.setAttribute("aria-busy", "true");
 
       if (!news.length) {
-        grid.innerHTML = "<p>Buscando as últimas notícias gamer...</p>";
+        grid.innerHTML = "<p>Buscando notícias gamer...</p>";
       }
 
       try {
-        const results = await Promise.allSettled(
+        const results = await Promise.all(
           feeds.map(feed => loadFeed(feed))
         );
 
         const unique = new Map();
 
-        results.forEach(result => {
-          if (result.status === "fulfilled") {
-            result.value.forEach(item => {
-              if (!unique.has(item.link)) {
-                unique.set(item.link, item);
-              }
-            });
+        results.flat().forEach(item => {
+          if (!unique.has(item.link)) {
+            unique.set(item.link, item);
           }
         });
 
-        const updated = Array.from(unique.values())
+        const updated = [...unique.values()]
           .sort((a, b) => b.timestamp - a.timestamp);
 
         if (updated.length) {
           news = updated;
           render();
+          console.log("GOD-SETTI NEWS:", news.length, "notícias carregadas.");
         } else if (!news.length) {
           grid.innerHTML = `
             <div class="news-error">
-              <h3>Não foi possível carregar as notícias.</h3>
-              <p>As fontes estão temporariamente indisponíveis.</p>
+              <h3>Notícias temporariamente indisponíveis</h3>
+              <p>Não conseguimos acessar as fontes agora.</p>
               <button id="news-retry" type="button">
                 TENTAR NOVAMENTE
               </button>
+              <p>
+                <a href="https://news.google.com/"
+                   target="_blank" rel="noopener">
+                  Acessar Google Notícias
+                </a>
+              </p>
             </div>
           `;
         }
 
       } catch (error) {
-        console.error("Erro nas notícias:", error);
+        console.error("Erro GOD-SETTI NEWS:", error);
 
         if (!news.length) {
           grid.innerHTML = `
             <div class="news-error">
-              <h3>Erro ao carregar notícias.</h3>
+              <h3>Erro ao carregar notícias</h3>
               <button id="news-retry" type="button">
                 TENTAR NOVAMENTE
               </button>
@@ -251,7 +268,10 @@
 
     if (filters) {
       filters.addEventListener("click", event => {
-        const button = event.target.closest("button[data-category]");
+        const button = event.target.closest(
+          "button[data-category]"
+        );
+
         if (!button) return;
 
         selected = button.dataset.category || "Todas";
@@ -271,9 +291,8 @@
     });
 
     loadNews();
-
     setInterval(loadNews, 30 * 60 * 1000);
-  }
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", iniciarNoticias);
