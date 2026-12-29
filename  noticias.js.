@@ -1,0 +1,90 @@
+
+const noticias = [
+  // CADASTRE SUAS NOTÍCIAS AQUI
+  // Copie o modelo abaixo e substitua os dados.
+
+  /*
+  {
+    titulo: "Título da notícia",
+    categoria: "GTA",
+    data: "29/12/2026",
+    resumo: "Resumo curto explicando a novidade.",
+    imagem: "https://link-da-imagem.jpg",
+    link: "https://link-da-materia.com"
+  }
+  */
+];
+
+const gradeNoticias = document.querySelector("#news-grid");
+const filtrosNoticias = document.querySelector("#news-filters");
+
+function mostrarNoticias(categoria = "Todas") {
+  if (!gradeNoticias) return;
+
+  const filtradas = noticias.filter(noticia =>
+    categoria === "Todas" || noticia.categoria === categoria
+  );
+
+  gradeNoticias.replaceChildren();
+
+  if (!filtradas.length) {
+    const aviso = document.createElement("p");
+    aviso.className = "news-empty";
+    aviso.textContent = "Em breve, novas notícias no GOD-SETTI!";
+    gradeNoticias.appendChild(aviso);
+    return;
+  }
+
+  filtradas.forEach(noticia => {
+    const card = document.createElement("article");
+    card.className = "news-card";
+
+    const imagem = document.createElement("img");
+    imagem.src = noticia.imagem;
+    imagem.alt = noticia.titulo;
+    imagem.loading = "lazy";
+
+    const conteudo = document.createElement("div");
+    conteudo.className = "news-card-info";
+
+    const categoria = document.createElement("span");
+    categoria.className = "news-category";
+    categoria.textContent = noticia.categoria;
+
+    const data = document.createElement("small");
+    data.textContent = noticia.data;
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = noticia.titulo;
+
+    const resumo = document.createElement("p");
+    resumo.textContent = noticia.resumo;
+
+    const link = document.createElement("a");
+    link.className = "text-link";
+    link.href = noticia.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "LER NOTÍCIA ↗";
+
+    conteudo.append(categoria, data, titulo, resumo, link);
+    card.append(imagem, conteudo);
+    gradeNoticias.appendChild(card);
+  });
+}
+
+if (filtrosNoticias) {
+  filtrosNoticias.addEventListener("click", event => {
+    const botao = event.target.closest("button[data-category]");
+    if (!botao) return;
+
+    filtrosNoticias.querySelectorAll("button").forEach(item => {
+      item.classList.remove("active");
+    });
+
+    botao.classList.add("active");
+    mostrarNoticias(botao.dataset.category);
+  });
+}
+
+mostrarNoticias();
