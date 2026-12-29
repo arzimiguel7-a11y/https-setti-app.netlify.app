@@ -1,1 +1,132 @@
-.
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // API de notícias
+    if (url.pathname === "/api/news") {
+      const feeds = [
+        { category: "GTA", query: '"GTA 6" OR "GTA Online"' },
+        { category: "PlayStation", query: "PlayStation Sony jogos" },
+        { category: "Xbox", query: "Xbox Microsoft jogos" },
+        { category: "PC", query: "PC gaming hardware tecnologia" }
+      ];
+
+      try {
+        const results = await Promise.all(
+          feeds.map(async feed => {
+            const rss =
+              "https://news.google.com/rss/search?q=" +
+              encodeURIComponent(feed.query) +
+              "&hl=pt-BR&gl=BR&ceid=BR:pt-419";
+
+            const response = await fetch(rss, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 GOD-SETTI News"
+              },
+              signal: AbortSignal.timeout(12000)
+            });
+
+            if (!response.ok) return [];
+
+            const xml = await response.text();
+
+            const decode = text => text
+              .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+              .replace(/<[^>]*>/g, "")
+              .replace(/&amp;/g, "&")
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">")
+              .replace(/&quot;/g, '"')
+              .replace(/&#39;|&apos;/g, "'")
+              .replace(/&#(\d+);/g, (_, n) =>
+                String.fromCodePoint(Number(n))
+              )
+              .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
+                String.fromCodePoint(parseInt(n, 16))
+              )
+              .trim();
+
+            const get = (block, tag) => {
+              const match = block.match(
+                new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</" + tag + ">")
+              );
+              return match ? decode(match[1]) : "";
+            };
+
+            return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+              .map(match => {
+                const item = match[1];
+                const title = get(item, "title");
+                const link = get(item, "link");
+                const description = get(item, "description");
+                const pubDate = get(item, "pubDate");
+                const timestamp = Date.parse(pubDate);
+
+                let safeLink = "";
+
+                try {
+                  const parsed = new URL(link);
+                  if (parsed.protocol === "https:") {
+                    safeLink = parsed.href;
+                  }
+                } catch {}
+
+                return {
+                  category: feed.category,
+                  title,
+                  description: description.slice(0, 250),
+                  link: safeLink,
+                  timestamp: Number.isFinite(timestamp)
+                    ? timestamp : 0,
+                  date: Number.isFinite(timestamp)
+                    ? new Date(timestamp).toLocaleDateString("pt-BR")
+                    : "Data não informada"
+                };
+              })
+              .filter(item => item.title && item.link);
+          })
+        );
+
+        const unique = new Map();
+
+        results.flat().forEach(item => {
+          if (!unique.has(item.link)) {
+            unique.set(item.link, item);
+          }
+        });
+
+        const news = [...unique.values()]
+          .sort((a, b) => b.timestamp - a.timestamp);
+
+        return Response.json({
+          success: true,
+          total: news.length,
+          updated: new Date().toISOString(),
+          news
+        }, {
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=300, s-maxage=1800"
+          }
+        });
+
+      } catch (error) {
+        return Response.json({
+          success: false,
+          error: "Não foi possível buscar as notícias.",
+          news: []
+        }, {
+          status: 502,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+    }
+
+    // Entrega os arquivos normais do site
+    return env.ASSETS.fetch(request);
+  }
+};
