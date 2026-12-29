@@ -1,90 +1,147 @@
-
-const noticias = [
-  // CADASTRE SUAS NOTÍCIAS AQUI
-  // Copie o modelo abaixo e substitua os dados.
-
-  /*
-  {
-    titulo: "Título da notícia",
-    categoria: "GTA",
-    data: "29/12/2026",
-    resumo: "Resumo curto explicando a novidade.",
-    imagem: "https://link-da-imagem.jpg",
-    link: "https://link-da-materia.com"
-  }
-  */
+const FONTES = [
+{
+nome: "Rockstar Games",
+categoria: "GTA",
+url: "https://www.rockstargames.com/newswire"
+},
+{
+nome: "PlayStation",
+categoria: "PlayStation",
+url: "https://blog.playstation.com/feed/"
+},
+{
+nome: "Xbox Wire",
+categoria: "Xbox",
+url: "https://news.xbox.com/en-us/feed/"
+},
+{
+nome: "PC Gamer",
+categoria: "PC",
+url: "https://www.pcgamer.com/rss/"
+}
 ];
 
 const gradeNoticias = document.querySelector("#news-grid");
 const filtrosNoticias = document.querySelector("#news-filters");
 
+let noticiasCarregadas = [];
+
+async function carregarNoticias() {
+if (!gradeNoticias) return;
+
+gradeNoticias.innerHTML =
+'<p class="news-empty">Buscando notícias do universo gamer...</p>';
+
+const resultados = await Promise.allSettled(
+FONTES.map(async fonte => {
+const url =
+"https://api.rss2json.com/v1/api.json?rss_url=" +
+encodeURIComponent(fonte.url);
+
+  const resposta = await fetch(url);
+  if (!resposta.ok) throw new Error("Erro no feed");
+
+  const dados = await resposta.json();
+  if (dados.status !== "ok") throw new Error("Feed indisponível");
+
+  return (dados.items || []).map(item => ({
+    titulo: item.title,
+    categoria: fonte.categoria,
+    data: item.pubDate
+      ? new Date(item.pubDate).toLocaleDateString("pt-BR")
+      : "",
+    resumo: (item.description || item.content || "")
+      .replace(/<[^>]*>/g, "")
+      .slice(0, 180),
+    imagem: item.thumbnail || "",
+    link: item.link,
+    fonte: fonte.nome
+  }));
+})
+
+);
+
+noticiasCarregadas = resultados
+.filter(resultado => resultado.status === "fulfilled")
+.flatMap(resultado => resultado.value)
+.sort((a, b) => new Date(b.data.split("/").reverse().join("-")) -
+new Date(a.data.split("/").reverse().join("-")));
+
+mostrarNoticias();
+}
+
 function mostrarNoticias(categoria = "Todas") {
-  if (!gradeNoticias) return;
+if (!gradeNoticias) return;
 
-  const filtradas = noticias.filter(noticia =>
-    categoria === "Todas" || noticia.categoria === categoria
-  );
+const filtradas = noticiasCarregadas.filter(noticia =>
+categoria === "Todas" || noticia.categoria === categoria
+);
 
-  gradeNoticias.replaceChildren();
+gradeNoticias.replaceChildren();
 
-  if (!filtradas.length) {
-    const aviso = document.createElement("p");
-    aviso.className = "news-empty";
-    aviso.textContent = "Em breve, novas notícias no GOD-SETTI!";
-    gradeNoticias.appendChild(aviso);
-    return;
-  }
+if (!filtradas.length) {
+gradeNoticias.innerHTML =
+'<p class="news-empty">Não foi possível carregar notícias desta categoria.</p>';
+return;
+}
 
-  filtradas.forEach(noticia => {
-    const card = document.createElement("article");
-    card.className = "news-card";
+filtradas.slice(0, 18).forEach(noticia => {
+const card = document.createElement("article");
+card.className = "news-card";
 
-    const imagem = document.createElement("img");
-    imagem.src = noticia.imagem;
-    imagem.alt = noticia.titulo;
-    imagem.loading = "lazy";
+if (noticia.imagem) {
+  const imagem = document.createElement("img");
+  imagem.src = noticia.imagem;
+  imagem.alt = noticia.titulo;
+  imagem.loading = "lazy";
+  card.appendChild(imagem);
+}
 
-    const conteudo = document.createElement("div");
-    conteudo.className = "news-card-info";
+const conteudo = document.createElement("div");
+conteudo.className = "news-card-info";
 
-    const categoria = document.createElement("span");
-    categoria.className = "news-category";
-    categoria.textContent = noticia.categoria;
+const categoriaTexto = document.createElement("span");
+categoriaTexto.className = "news-category";
+categoriaTexto.textContent = noticia.categoria;
 
-    const data = document.createElement("small");
-    data.textContent = noticia.data;
+const data = document.createElement("small");
+data.textContent = noticia.data + " • " + noticia.fonte;
 
-    const titulo = document.createElement("h3");
-    titulo.textContent = noticia.titulo;
+const titulo = document.createElement("h3");
+titulo.textContent = noticia.titulo;
 
-    const resumo = document.createElement("p");
-    resumo.textContent = noticia.resumo;
+const resumo = document.createElement("p");
+resumo.textContent = noticia.resumo;
 
-    const link = document.createElement("a");
-    link.className = "text-link";
-    link.href = noticia.link;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "LER NOTÍCIA ↗";
+const link = document.createElement("a");
+link.className = "text-link";
+link.href = noticia.link;
+link.target = "_blank";
+link.rel = "noopener noreferrer";
+link.textContent = "LER NOTÍCIA ↗";
 
-    conteudo.append(categoria, data, titulo, resumo, link);
-    card.append(imagem, conteudo);
-    gradeNoticias.appendChild(card);
-  });
+conteudo.append(categoriaTexto, data, titulo, resumo, link);
+card.appendChild(conteudo);
+gradeNoticias.appendChild(card);
+
+});
 }
 
 if (filtrosNoticias) {
-  filtrosNoticias.addEventListener("click", event => {
-    const botao = event.target.closest("button[data-category]");
-    if (!botao) return;
+filtrosNoticias.addEventListener("click", event => {
+const botao = event.target.closest("button[data-category]");
+if (!botao) return;
 
-    filtrosNoticias.querySelectorAll("button").forEach(item => {
-      item.classList.remove("active");
-    });
+filtrosNoticias.querySelectorAll("button").forEach(item => {
+  item.classList.remove("active");
+});
 
-    botao.classList.add("active");
-    mostrarNoticias(botao.dataset.category);
-  });
+botao.classList.add("active");
+mostrarNoticias(botao.dataset.category);
+
+});
 }
 
-mostrarNoticias();
+carregarNoticias();
+
+setInterval(carregarNoticias, 15 * 60 * 1000);
