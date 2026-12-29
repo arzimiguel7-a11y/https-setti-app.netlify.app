@@ -34,3 +34,129 @@
 .form-feedback{font-size:9px;color:#75869b;line-height:1.5;margin:2px 0 0}
 @media(max-width:850px){.quote-wrap{grid-template-columns:1fr;gap:25px}.video-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.video-heading{align-items:flex-start;flex-direction:column;gap:12px}.video-grid{grid-template-columns:1fr}.video-art{height:190px}.quote-wrap{padding:24px 18px}.form-row{grid-template-columns:1fr}.brand-logo{width:35px;height:35px}}
+
+/* GOD-SETTI CENTRAL GAMER */
+
+.news-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 30px 0;
+}
+
+.news-filters button {
+  padding: 12px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.news-filters button:hover,
+.news-filters button.active {
+  background: var(--blue);
+  color: #06101a;
+  border-color: var(--blue);
+}
+
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.news-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  transition: .2s;
+}
+
+.news-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--blue);
+}
+
+.news-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+
+.news-card-info {
+  padding: 19px;
+}
+
+.news-category {
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.news-card-info small {
+  display: block;
+  color: #75869b;
+  font-size: 9px;
+  margin-top: 9px;
+}
+
+.news-card-info h3 {
+  font-family: 'Barlow Condensed';
+  font-size: 25px;
+  margin: 12px 0;
+}
+
+.news-card-info p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.news-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 25px 0;
+}
+
+.news-youtube {
+  margin-top: 35px;
+  padding: 25px;
+  background: linear-gradient(110deg,#102338,#101622);
+  border: 1px solid #26384d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.news-youtube strong {
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.news-youtube p {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media(max-width:850px) {
+  .news-grid {
+    grid-template-columns: repeat(2,1fr);
+  }
+}
+
+@media(max-width:620px) {
+  .news-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .news-youtube {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
