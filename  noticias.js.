@@ -1,4 +1,3 @@
-
 (() => {
   const grid = document.querySelector("#news-grid");
   const filters = document.querySelector("#news-filters");
